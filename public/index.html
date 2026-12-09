@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpendPulse — Smart Expense Tracker & Insights</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #F6F9F8;
+    }
+    .btn-emerald {
+      background: linear-gradient(135deg, #059669 0%, #0D9488 100%);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .btn-emerald:hover {
+      filter: brightness(1.05);
+      transform: translateY(-1px);
+    }
+    .btn-emerald:active {
+      transform: translateY(0);
+    }
+  </style>
+</head>
+
+<body class="font-sans text-slate-800 min-h-screen antialiased">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-20 bg-white border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl btn-emerald flex items-center justify-center text-white text-lg font-extrabold shadow-sm">
+          ₹
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-slate-900 leading-none">SpendPulse</h1>
+          <p class="text-xs font-medium text-emerald-700 mt-0.5">Smart Expense & Monthly Insights</p>
+        </div>
+      </div>
+
+      <!-- Month Selector -->
+      <div class="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2">
+        <label for="monthSelect" class="text-xs font-bold uppercase tracking-wider text-slate-500">Viewing:</label>
+        <select id="monthSelect"
+          class="bg-transparent text-sm font-bold text-slate-800 focus:outline-none cursor-pointer"></select>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-7">
+
+    <!-- 1. TOP KPI SUMMARY CARDS -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Spent This Month</p>
+          <span id="statOverallBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">--</span>
+        </div>
+        <p id="statCurrentTotal" class="text-3xl font-extrabold text-slate-900 mt-2">₹0</p>
+        <p id="statMonthLabel" class="text-xs text-slate-500 mt-1">Current month</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Previous Month</p>
+        <p id="statPreviousTotal" class="text-3xl font-extrabold text-slate-700 mt-2">₹0</p>
+        <p id="statPrevMonthLabel" class="text-xs text-slate-500 mt-1">Comparison baseline</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Highest Spend</p>
+        <p id="statTopCategory" class="text-2xl font-extrabold text-emerald-700 mt-2 truncate">—</p>
+        <p id="statTopShare" class="text-xs text-slate-500 mt-1.5">No data yet</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Logged Entries</p>
+        <p id="statTxCount" class="text-3xl font-extrabold text-slate-900 mt-2">0</p>
+        <p class="text-xs text-slate-500 mt-1">Transactions in selected month</p>
+      </div>
+    </section>
+
+    <!-- 2. AUTOMATIC SMART INSIGHTS -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          Smart Spending Insights
+        </h2>
+        <span class="text-xs font-medium text-slate-500">Auto-compared against previous month</span>
+      </div>
+      <div id="insightsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    </section>
+
+    <!-- 3. ADD EXPENSE FORM + CHARTS -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left: Add New Expense Form -->
+      <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
+        <h2 class="text-lg font-extrabold text-slate-900">Log New Expense</h2>
+        <p class="text-xs text-slate-500 mt-0.5 mb-5">Enter what you spent and the date — stats update instantly.</p>
+
+        <form id="addExpenseForm" class="space-y-4">
+          <div>
+            <label for="expTitle" class="block text-xs font-bold text-slate-600 mb-1.5">Description</label>
+            <input id="expTitle" type="text" required placeholder="e.g. Supermarket Groceries, Movie Night"
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="expAmount" class="block text-xs font-bold text-slate-600 mb-1.5">Amount (₹)</label>
+              <input id="expAmount" type="number" step="0.01" min="1" required placeholder="450"
+                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+            </div>
+
+            <div>
+              <label for="expDate" class="block text-xs font-bold text-slate-600 mb-1.5">Date</label>
+              <input id="expDate" type="date" required
+                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+            </div>
+          </div>
+
+          <div>
+            <label for="expCategory" class="block text-xs font-bold text-slate-600 mb-1.5">Category</label>
+            <select id="expCategory" required
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20">
+              <option value="Groceries">Groceries</option>
+              <option value="Entertainment">Entertainment</option>
+              <option value="Food & Dining">Food & Dining</option>
+              <option value="Transport">Transport</option>
+              <option value="Bills & Utilities">Bills & Utilities</option>
+              <option value="Shopping">Shopping</option>
+              <option value="Health">Health</option>
+              <option value="Education">Education</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="expNotes" class="block text-xs font-bold text-slate-600 mb-1.5">Notes (Optional)</label>
+            <input id="expNotes" type="text" placeholder="e.g. Split with friends, UPI"
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+          </div>
+
+          <button type="submit" id="btnAddExpense"
+            class="w-full py-3 rounded-xl btn-emerald text-white text-sm font-bold shadow-sm">
+            + Add Expense
+          </button>
+        </form>
+      </div>
+
+      <!-- Right: Visual Charts -->
+      <div class="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Doughnut Chart -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col">
+          <div class="mb-4">
+            <h3 class="text-base font-extrabold text-slate-900">Spending by Category</h3>
+            <p class="text-xs text-slate-500">Where your money went this month</p>
+          </div>
+          <div class="relative h-64 flex-1">
+            <canvas id="doughnutChart"></canvas>
+            <div id="doughnutEmpty" class="hidden absolute inset-0 flex items-center justify-center text-sm text-slate-400">
+              No spending logged for this month yet.
+            </div>
+          </div>
+        </div>
+
+        <!-- Bar Comparison Chart -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col">
+          <div class="mb-4">
+            <h3 class="text-base font-extrabold text-slate-900">This Month vs Last Month</h3>
+            <p class="text-xs text-slate-500">Side-by-side category comparison</p>
+          </div>
+          <div class="relative h-64 flex-1">
+            <canvas id="comparisonChart"></canvas>
+            <div id="comparisonEmpty" class="hidden absolute inset-0 flex items-center justify-center text-sm text-slate-400">
+              Add expenses to compare months.
+            </div>
+          </div>
+        </div>
+
+        <!-- Category Comparison Breakdown Table -->
+        <div class="md:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <h3 class="text-base font-extrabold text-slate-900 mb-3">Month-over-Month Category Report</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                  <th class="pb-2.5 font-bold">Category</th>
+                  <th class="pb-2.5 font-bold text-right">Last Month</th>
+                  <th class="pb-2.5 font-bold text-right">This Month</th>
+                  <th class="pb-2.5 font-bold text-right">Change</th>
+                </tr>
+              </thead>
+              <tbody id="comparisonTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. EXPENSE HISTORY LEDGER -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Expense History</h2>
+          <p id="ledgerCount" class="text-xs text-slate-500">Showing all entries for selected month</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <input id="searchInput" type="text" placeholder="Search description or notes..."
+            class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-emerald-500" />
+          <select id="filterCategory"
+            class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-500">
+            <option value="All">All Categories</option>
+            <option value="Groceries">Groceries</option>
+            <option value="Entertainment">Entertainment</option>
+            <option value="Food & Dining">Food & Dining</option>
+            <option value="Transport">Transport</option>
+            <option value="Bills & Utilities">Bills & Utilities</option>
+            <option value="Shopping">Shopping</option>
+            <option value="Health">Health</option>
+            <option value="Education">Education</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+              <th class="pb-3 font-bold">Date</th>
+              <th class="pb-3 font-bold">Description</th>
+              <th class="pb-3 font-bold">Category</th>
+              <th class="pb-3 font-bold text-right">Amount</th>
+              <th class="pb-3 font-bold text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="expensesTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+
+      <div id="expensesEmpty" class="hidden text-center py-10 text-sm text-slate-400">
+        No matching expenses found for this filter.
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-slate-900 text-white text-sm font-semibold shadow-lg"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
